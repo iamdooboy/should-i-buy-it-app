@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Should I buy it?</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A checker for impulse purchases, takeout and rides.">
+<meta name="theme-color" content="#0b1f4b"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Buy it?">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>@font-face{font-family:"Red Hat Display";font-weight:700;font-display:swap;src:url(display-700.woff2)}@font-face{font-family:"Red Hat Text";font-weight:400;font-display:swap;src:url(text-400.woff2)}@font-face{font-family:"Red Hat Text";font-weight:600;font-display:swap;src:url(text-600.woff2)}</style>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#0b1f4b,#eaf0ff);--soft:light-dark(#4b5a7d,#a9b7da);--line:light-dark(#cfd6e6,#2b3a63);--panel:light-dark(#f1f3f9,#101c40);--band:#0b1f4b;--hot:#e0115f;--node:light-dark(#0b1f4b,#24428f);--accent:light-dark(#c30d52,#ff6fa3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;margin:0;overflow-wrap:anywhere}h2{font-size:26px}p{margin:0}
+.band{padding:clamp(24px,4vw,44px) max(16px,calc((100vw - 1040px)/2))}
+label{font-weight:600;font-size:15px;display:block}
+input{font:inherit;font-size:16px;width:100%;min-height:46px;padding:8px 12px;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+button{font:600 16px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:8px 18px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--hot);border-color:var(--hot);color:#fff}button.quiet{border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-inline:8px}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--band);color:#fff}
+header .top{display:flex;flex-wrap:wrap;gap:18px 32px;justify-content:space-between;align-items:end;margin-bottom:24px}
+h1{font-size:clamp(34px,6vw,52px)}header input{border-color:transparent}
+.funds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;width:min(520px,calc(100vw - 32px))}#budgets{margin:0}.kinds{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px;padding:0;border:0}.kinds label{position:relative;display:flex;align-items:center;min-height:44px;padding:8px 18px;border:1px solid #8fa3d6;border-radius:22px;cursor:pointer}.kinds input{position:absolute;inset:0;opacity:0;margin:0;min-height:0;height:100%;cursor:pointer}.kinds label:has(:checked){background:#fff;color:#0b1f4b}.kinds label:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}form.add .kinds{grid-column:1/-1;margin:0}.add{display:grid;gap:14px;grid-template-columns:2fr 1fr 1fr auto;align-items:end}
+header :focus-visible{outline-color:#fff}
+@media(max-width:760px){form.add{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}}
+#status{margin-top:14px;font-size:15px;color:#d5def5;min-height:1.5em}
+</style>
+<header class="band">
+<div class="top"><h1>Should I buy it?</h1>
+<details id="budgets"><summary>Budgets</summary><div class="funds"><label>Fun money ($)<input id="fund" data-fund="item" type="number" step="0.01" inputmode="decimal" placeholder="Balance" disabled></label><label>Takeout ($)<input id="fund-food" data-fund="food" type="number" step="0.01" inputmode="decimal" placeholder="No limit" disabled></label><label>Rides ($)<input id="fund-ride" data-fund="ride" type="number" step="0.01" inputmode="decimal" placeholder="No limit" disabled></label></div></details></div>
+<form class="add" id="add">
+<fieldset class="kinds wide" aria-label="Type of spending"><label><input type="radio" name="kind" id="kind-item" value="item" checked>Item</label><label><input type="radio" name="kind" id="kind-food" value="food">Takeout</label><label><input type="radio" name="kind" id="kind-ride" value="ride">Ride</label></fieldset>
+<label class="wide"><span id="name-label">What do you want to buy?</span><input id="item-name" maxlength="80" required autocomplete="off"></label>
+<label>Total price ($)<input id="item-price" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="With tax, shipping" required></label>
+<label id="date-label">First wanted it<input id="item-date" type="date" title="Leave blank for today"></label>
+<button class="main wide" id="go" disabled>Check it</button></form>
+<p id="status" role="status">Loading your list…</p>
+</header>
+<style>
+.check{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px 48px;align-items:start}
+#verdict{color:#fff;background:#3c4a70;padding:24px;border-radius:8px;position:sticky;top:16px;order:2;z-index:2}
+#verdict.go{background:#08735a}#verdict.wait,#verdict.think{background:#ffd84a;color:#1b1a10}#verdict.skip{background:#c30d52}
+#verdict strong{display:block;font:700 52px/1 "Red Hat Display",system-ui,sans-serif;margin:6px 0 12px}
+#verdict p{overflow-wrap:anywhere}#verdict .row{margin-top:16px}#verdict button{color:inherit;border-color:currentColor}#verdict button.quiet{border-color:transparent}#verdict :focus-visible{outline-color:currentColor}
+@media(max-width:860px){.check{grid-template-columns:minmax(0,1fr);padding-top:0}#verdict{order:0;top:0;border-radius:0;margin-inline:calc(-1*max(16px,(100vw - 1040px)/2));padding:14px 16px}#verdict strong{font-size:34px;margin:2px 0 6px}#verdict p{font-size:15px}#verdict .row{margin-top:8px}}
+.opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:0 0 18px}.opts button{font-size:15px;border-color:var(--line)}.opts button[aria-pressed=true]{background:var(--node);border-color:var(--node);color:#fff}
+.prog{display:flex;gap:4px;margin-bottom:16px}.prog i{flex:1;height:10px;border-radius:3px;background:var(--line)}.prog i.on{background:var(--hot)}
+.under{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+#pause{margin-top:20px;padding:20px;border-radius:8px;background:var(--panel);text-align:center}#pause .time{font:700 52px/1.1 "Red Hat Display",system-ui,sans-serif;font-variant-numeric:tabular-nums}#pause .idea{font-size:18px;font-weight:600;margin:6px 0 14px}#pause .row{justify-content:center}
+#flow{list-style:none;margin:0 auto;padding:0;max-width:600px}
+.node,.pill{display:block;width:100%;text-align:center;position:relative;isolation:isolate;border:0;padding:12px 34px;min-height:52px;font:600 16px/1.35 "Red Hat Text",system-ui,sans-serif;color:var(--ink)}
+.node::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--tint);clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,22px 100%,0 50%)}
+#flow{--tint:light-dark(#dbe3f6,#1b2b5c)}.later .node{color:var(--soft)}.later{--tint:var(--panel)}
+.now{--tint:var(--node);scroll-margin:170px 0 40px}.now .node{color:#fff;padding-block:22px;font-size:20px}.now .node p{font-size:16px;font-weight:400;margin-top:6px}
+.pill{border-radius:30px;background:var(--node);color:#fff}.pill.off{background:var(--panel);color:var(--soft)}.pill.go{background:#08735a}.pill.wait,.pill.think{background:#ffd84a;color:#1b1a10}.pill.skip{background:#c30d52}
+.pill ul{text-align:start;font-weight:400;margin:8px 0 0;padding-left:20px}
+.line{display:block;width:3px;height:18px;margin:auto;background:var(--line)}.on .line,.line.on{background:var(--hot)}
+.join{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:15px;text-align:center}.join b{color:var(--accent)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.br{display:flex;flex-direction:column;text-align:center}.br .line{flex:none}.br .line.end{flex:1 0 18px}
+.br button{align-self:center;min-width:104px;background:var(--bg)}.br button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
+.chip{padding:8px 12px;border-radius:20px;background:#ffd84a;color:#1b1a10;font-size:15px;font-weight:600}.chip.skip,.chip.pass{background:#c30d52;color:#fff;margin-bottom:12px}.chip.pass{background:#08735a}
+.multi{margin:0 0 0 22px;padding:18px 0 4px;border-left:3px solid var(--line)}.multi div{display:flex;align-items:center;gap:10px;margin-bottom:12px}.multi div::before{content:"";flex:0 0 16px;height:3px;background:var(--line);margin-right:-10px}.multi button{flex:0 0 136px;padding-inline:8px;background:var(--bg)}.multi button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
+.uses{display:block;max-width:190px;margin:12px auto 0}.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:14px auto 0;max-width:300px}.week i{height:12px;border-radius:2px;background:#6f83b8}.week i.on{background:#ffd84a}
+.cal{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font-weight:600;text-decoration:none}.cal:hover{background:var(--panel)}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end}
+</style>
+<style>
+#look{background:var(--panel);padding-block:18px}#look .in{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}#look h2{font-size:22px}#look p{color:var(--soft);font-size:15px}
+</style>
+<section class="band" id="look" aria-live="polite" hidden></section>
+<section class="band check"><div id="verdict" aria-live="polite"></div><div><div class="opts"><button id="t-quick" aria-pressed="false">Short version</button><button id="t-whole" aria-pressed="false">Show whole chart</button></div><ol id="flow"></ol><div id="tools"></div></div></section>
+<style>
+.lists{background:var(--panel);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px 48px}
+.lists ul{list-style:none;margin:14px 0 0;padding:0}.lists li{border-top:1px solid var(--line);padding:6px 0;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.pick{flex:1;text-align:start;border:0;padding:8px 0}.pick[aria-current=true]{color:var(--accent)}
+.lists small{display:block;font-size:14px;font-weight:400;color:var(--soft)}.lists p{margin-top:12px;color:var(--soft)}
+.big{font:700 44px/1 "Red Hat Display",system-ui,sans-serif;color:var(--accent)!important}
+#undo{position:sticky;bottom:0;background:var(--band);color:#fff;padding:10px 16px;display:flex;gap:12px;justify-content:center;align-items:center}#undo button{color:#fff;border-color:#fff}
+</style>
+<section class="band lists"><div><h2>On your list</h2><div id="open"></div></div><div><h2>Money you kept</h2><div id="done"></div></div></section>
+<style>
+#why{max-width:760px}#why .fact{font:700 clamp(26px,5vw,38px)/1.15 "Red Hat Display",system-ui,sans-serif;margin:12px 0 20px}#why>p{color:var(--soft);margin-top:12px}#why p.fact{color:var(--ink)}
+.bar{margin-bottom:16px}.bar div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}.bar b{font-weight:600}.bar span{color:var(--soft)}.bar i{display:block;height:16px;border-radius:3px;background:var(--line);margin-top:6px}.bar i.top{background:var(--hot)}
+</style>
+<section class="band"><h2>What's behind your spending</h2><div id="why"></div></section>
+<section class="band lists" style="display:block"><h2>Backup</h2><p>Your list is saved only on this device. Save a backup now and then, or to move to a new phone.</p><div class="row" style="margin-top:14px"><button id="b-save">Save a backup</button><button id="b-pick">Restore a backup</button><input id="b-file" type="file" accept=".json,application/json" hidden></div><p id="b-note" role="status"></p></section>
+<div id="undo" hidden><span id="undo-text"></span><button id="undo-btn">Undo</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const usd=n=>(+n).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const cents=n=>Math.round(n*100)/100;
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const num=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const nice=n=>new Date(n*864e5).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
+let items=[],funds={item:null,food:null,ride:null},sel=null,store=null,undo=null,busy=0,chain=Promise.resolve();
+
+// ok: the answer that carries on. bad: what the other answer does (skip ends the chart, warn adds a caution).
+const FEEL=none=>({none:{l:none},bored:{l:"I'm bored",chip:'Take a 10-minute pause',why:"You're bored, and that often passes."},hard:{l:'Hard day',chip:'Comfort first, then decide',why:"You've had a hard day. Comfort may be what you need most."},reward:{l:'A reward',chip:'Choose it on purpose',why:"It's a reward. Make sure it's the one you'd choose."}});
+const STEPS=[
+ {k:'feel',q:"What's behind this right now?",p:'Pick the closest one. No answer here rules it out.',bad:'warn',opts:FEEL('None of these')},
+ {k:'saw',q:'Were you looking for this before you saw it?',p:'An ad, a sale email or scrolling can create a want that fades.',ok:'yes',bad:'warn',chip:'The want may fade',why:"You weren't looking for it until you saw it."},
+ {k:'own',q:'Do you already own something that does this job?',p:'Check your closets and drawers before you answer.',ok:'no',bad:'skip',why:'You already own something that does this job.'},
+ {k:'make',q:'Can you make it yourself, with the time and effort you have?',p:'Answer yes only if you could realistically do both.',ok:'no',bad:'skip',chip:'Make it',why:'You can make it yourself, and you have the time and effort.'},
+ {k:'full',q:"Would you buy it if it weren't on sale?",p:'If only the discount appeals, the answer is no.',ok:'yes',bad:'skip',why:'The sale is what makes it tempting.'},
+ {k:'five',q:'Will you still use it in 5 years?',p:'Picture how often you will reach for it.',ok:'yes',bad:'skip',why:"You wouldn't still use it in 5 years."},
+ {k:'cash',q:'Would you rather have the item or the cash?',p:'Imagine someone offers you either one.',ok:'yes',bad:'skip',yes:'The item',no:'The cash',why:'You would rather have the cash.'},
+ {k:'borrow',q:'Could you borrow it, rent it or buy it used?',p:'You might get the same use for less.',ok:'no',bad:'warn',chip:'Try the cheaper way first',why:'You could borrow it, rent it or buy it used.'},
+ {k:'home',q:'Do you have a place for it, and time for its upkeep?',p:'Count storage, cleaning, refills and subscriptions.',ok:'yes',bad:'warn',chip:'Plan for it first',why:"You don't have a place or the upkeep sorted out."},
+ {k:'worth',q:'Is the cost per use worth it?',ok:'yes',bad:'warn',yes:'Worth it',no:'Too much',chip:'High cost per use',why:'The cost per use feels too high.'},
+ {k:'goal',q:'Can you buy it and keep your savings goals on track?',p:'Compare the price with what you are saving for, such as an emergency fund.',ok:'yes',bad:'warn',chip:'It slows a goal down',why:'It would slow down a savings goal.'},
+ {k:'week',q:'Have you waited a week, and do you still want it?',ok:'yes',bad:'skip',why:"You don't want it anymore."},
+ {k:'hours',q:'Is it between 8 AM and 10 PM?'},
+ {k:'fund',q:'Is there enough fun money?'}];
+const night=()=>{const h=new Date().getHours();return h>=22||h<8},auto=k=>k==='fund'||k==='hours';
+const again=t=>()=>{const n=items.filter(i=>i.type===t&&i.done&&i.done!=='skipped'&&Date.now()-i.at<6048e5).length;return `You've logged ${n} here in the past 7 days.`};
+const FLOWS={item:STEPS,
+ food:[
+  {k:'feel',q:"What's behind this order?",p:'Pick the closest one. No answer here rules it out.',bad:'warn',opts:FEEL("I'm just hungry")},
+  {k:'pantry',q:"Is there food at home you'd be happy to eat?",p:'Count leftovers, the freezer and quick meals.',ok:'no',bad:'skip',chip:'Eat at home',why:"You have food at home you'd be happy to eat."},
+  {k:'fees',q:'Is it still worth it with fees and tip?',p:'Judge the checkout total, not the menu price.',ok:'yes',bad:'skip',why:"It isn't worth the full checkout total."},
+  {k:'pickup',q:'Could you pick it up instead?',p:'Pickup usually avoids delivery fees.',ok:'no',bad:'warn',chip:'Pick it up',why:'You could pick it up and avoid delivery fees.'},
+  {k:'treat',q:"Is this a meal you'll really enjoy?",p:'A treat you look forward to beats a default order.',ok:'yes',bad:'warn',chip:'Just a default order',why:"It's more of a default order than a treat."},
+  {k:'again',q:'Have you already ordered takeout this week?',p:again('food'),ok:'no',bad:'warn',chip:'Not the first this week',why:"You've already ordered takeout this week."},
+  {k:'fund',q:'Does it fit your takeout budget?'}],
+ ride:[
+  {k:'safe',q:'Do you need this ride for safety, health or an emergency?',p:'Late at night, feeling unwell or unsafe all count.',ok:'no',bad:'pass',why:'Safety comes first. Take the ride.'},
+  {k:'transit',q:'Could transit, walking or biking get you there in time?',p:'Check the next departure before you answer.',ok:'no',bad:'skip',chip:'Go that way',why:'Transit, walking or biking would get you there in time.'},
+  {k:'value',q:'Is the time or comfort you gain worth the price?',p:'Compare the total, with tip, to the minutes it saves.',ok:'yes',bad:'skip',why:"The time or comfort isn't worth the price."},
+  {k:'surge',q:'Could you leave at another time for a lower price?',p:'Prices often rise when demand is high.',ok:'no',bad:'warn',chip:'Check again soon',why:'Leaving at another time could cost less.'},
+  {k:'compare',q:'Have you compared other apps or a shared ride?',p:'The same trip can have different prices.',ok:'yes',bad:'warn',chip:'Compare first',why:"You haven't compared prices yet."},
+  {k:'again',q:"Have you taken a ride this week that you didn't need?",p:again('ride'),ok:'no',bad:'warn',chip:'Not the first this week',why:"You've already taken a ride you didn't need this week."},
+  {k:'fund',q:'Does it fit your ride budget?'}]};
+const VK='should-i-buy-it-view',view={quick:false,whole:false};try{Object.assign(view,JSON.parse(localStorage.getItem(VK)))}catch{}
+const IDEAS={bored:['Put on one song and clear one surface.','Text a friend something that made you laugh.','Step outside and look for three things you have never noticed.','Stretch while a song plays.','Doodle the first thing you see.','Find something you own and forgot about.','Play one round of a game or puzzle.','Pick a show or book for later.'],
+ hard:['Change into your comfiest clothes.','Text or call someone who gets it.','Play a song that fits your mood.','Lie down under a blanket.','Write one line about the hardest part of today.','Watch something familiar and easy.','Take a long, warm shower.'],
+ reward:["Tell someone what you're proud of.","Write down the win you're rewarding.",'Play your favorite song, loud.','Watch an episode of something you love.','Put your feet up and do nothing.','Plan something fun for this week.']};
+const pool=it=>IDEAS[it.feel]||IDEAS.bored,LEAD={hard:'That sounds like a lot. Something gentle first:',reward:'You earned something good. Try this first:',bored:'Try this:'};
+let idea=Math.floor(Math.random()*8);
+const clock=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+// While an item waits out its week: open Google Calendar with a reminder for the day the week is up (10:00, 15 minutes, in the calendar's time zone).
+function remind(it,j){
+  if(!isItem(it)||j.waited)return '';
+  const d=new Date(j.ready*864e5).toISOString().slice(0,10).replace(/-/g,''),app=location.origin+location.pathname;
+  const q=new URLSearchParams({action:'TEMPLATE',text:`Still want ${it.name}?`,dates:`${d}T100000/${d}T101500`,details:`Your week of waiting for ${it.name} (${usd(it.price)}) is up. Open Buy it? to finish checking it: ${app}`});
+  return `<div class="under"><a class="cal" id="cal" href="https://calendar.google.com/calendar/render?${q}" target="_blank" rel="noopener">Remind me ${nice(j.ready)}</a></div>`;
+}
+function pause(it){
+  if(!it.pause)return `<div class="under"><button id="p-start"${it.feel&&it.feel!=='none'?' class="main"':''}>Take a 10-minute pause</button></div>`;
+  const ms=it.pause-Date.now();
+  return ms>0?`<div id="pause"><p class="time" id="clock" role="timer">${clock(ms)}</p><p>${LEAD[it.feel]||LEAD.bored}</p><p class="idea">${pool(it)[idea%pool(it).length]}</p><div class="row"><button id="p-idea">Another idea</button><button class="quiet" id="p-end">End pause</button></div></div>`
+    :`<div id="pause"><p class="idea">Your pause is over. Do you still want it?</p><div class="row"><button id="p-end">Yes, keep checking</button><button id="p-skip">No, skip it</button></div></div>`;
+}
+setInterval(()=>{const it=items.find(i=>i.id===sel&&!i.done),c=$('clock');if(!it?.pause||!c)return;const ms=it.pause-Date.now();if(ms>0)c.textContent=clock(ms);else draw()},1000);
+const T={item:{pot:'fun money',did:'bought',btn:'I bought it',name:'What do you want to buy?',tip:'With tax, shipping'},food:{pot:'your takeout budget',did:'ordered',btn:'I ordered it',name:'What would you order?',tip:'With fees, tip'},ride:{pot:'your ride budget',did:'taken',btn:'I took the ride',name:'Where are you going?',tip:'With tip'}};
+const ty=it=>FLOWS[it?.type]?it.type:'item',steps=t=>view.quick?FLOWS[t].filter(s=>s.bad!=='warn'||s.opts):FLOWS[t],flow=it=>steps(ty(it)),isItem=it=>ty(it)==='item';
+const hint=s=>typeof s.p==='function'?s.p():s.p;
+const lab=(s,a)=>s.opts?s.opts[a].l:s[a]||(a==='yes'?'Yes':'No'),other=a=>a==='yes'?'no':'yes';
+const ans=(it,s,w)=>s.k==='week'?it.still:s.k==='feel'&&(w&&it.feelOn!==today()||!s.opts[it.feel])?undefined:it[s.k];
+const chipOf=(s,a)=>s.opts?s.opts[a]?.chip:s.chip;
+function judge(it){
+  const days=Math.max(0,num(today())-num(it.first)),waited=days>=7,ready=num(it.first)+7,fund=funds[ty(it)],left=fund===null?null:cents(fund-it.price),S=flow(it),I=isItem(it);
+  const st=[],cautions=[];let v='go';
+  for(const s of S){
+    let r;
+    if(s.k==='fund')r=left===null?(I?'wait':'ok'):left<0?'wait':'ok';
+    else if(s.k==='hours')r=night()?'wait':'ok';
+    else if(s.k==='week'&&!waited)r='wait';
+    else{const a=ans(it,s,waited&&I);r=!a?'ask':a===(s.opts?'none':s.ok)?'ok':s.bad}
+    st.push(r);if(r==='warn')cautions.push(s.opts?s.opts[it.feel].why:s.why);
+    if(r==='pass'){v='go';break}
+    if(['ask','wait','skip'].includes(r)){v=r;break}
+  }
+  const pass=st.at(-1)==='pass';
+  if(v==='go'&&!pass&&cautions.length>(I?2:1))v='think';
+  const n=st.length,last=S[n-1],c=cautions.length,hold=[];
+  if(I&&!waited)hold.push(`Come back ${nice(ready)}.`);else if(I&&night())hold.push('No buying from 10 PM to 8 AM. Come back after 8 AM.');
+  if(left===null){if(I)hold.push('Enter your fun money balance.')}else if(left<0)hold.push(`You're ${usd(-left)} short in ${T[ty(it)].pot}.`);
+  const why=v==='skip'||pass?last.why:v==='wait'?hold.join(' '):v==='ask'?`Question ${n} of ${S.length}.${waited||!I?'':` The week is up ${nice(ready)}.`}`:v==='think'?`No deal-breakers, but you have ${c} cautions to weigh.`:`Every check passes${left===null?'':`, and you'd have ${usd(left)} left in ${T[ty(it)].pot}`}.${c?` You have ${c} caution${c>1?'s':''} to weigh.`:''}`;
+  return {days,waited,ready,left,st,cautions,v,why};
+}
+const word={go:'Go ahead',think:'Think twice',wait:'Not yet',skip:'Skip it',ask:'Keep going'};
+let open=null;
+const perUse=it=>it.uses>0?`${usd(it.price/it.uses)} per use`:'Enter a number to see the cost per use.';
+function full(it,s,j){
+  const a=ans(it,s,j.waited&&isItem(it)),fund=funds[ty(it)],wait=auto(s.k)||s.k==='week'&&!j.waited;let x=s.p?`<p>${hint(s)}</p>`:'';
+  if(s.k==='week')x=j.waited?`<p>It has been ${j.days} days. Do you still want it?</p>`:`<p>${j.days} of 7 days so far.</p><div class="week" aria-hidden="true">${[0,1,2,3,4,5,6].map(d=>`<i class="${d<j.days?'on':''}"></i>`).join('')}</div>`;
+  if(s.k==='worth')x=`<label class="uses">Times you'll use it<input id="uses" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.uses??'')}"></label><p id="per">${perUse(it)}</p>`;
+  if(s.k==='hours')x='<p>No buying items from 10 PM to 8 AM. Your answers are saved for the morning.</p>';
+  if(s.k==='fund')x=`<p>${j.left===null?'Enter your balance at the top of the page.':`You have ${usd(fund)}, and this costs ${usd(it.price)}.`}</p>`;
+  const node=`<div class="node">${s.q}${x}</div>`;
+  if(wait)return node+`<div class="on"><i class="line"></i></div><div class="join"><span class="chip">${s.k==='hours'?'Not yet. Come back after 8 AM':s.k==='week'?'Not yet. Come back '+nice(j.ready):j.left===null?'Balance needed':'Not yet. '+usd(-j.left)+' short'}</span></div><i class="line"></i>`;
+  if(s.opts)return node+`<div class="multi">${Object.entries(s.opts).map(([v,o])=>`<div><button id="feel-${v}" data-k="feel" data-a="${v}" aria-pressed="${a===v}">${o.l}</button>${o.chip?`<span class="chip">${o.chip}</span>`:''}</div>`).join('')}</div>`;
+  const b=y=>`<button id="${s.k}-${y}" data-k="${s.k}" data-a="${y}" aria-pressed="${a===y}"${s.k==='worth'&&!(it.uses>0)?' disabled':''}>${lab(s,y)}</button>`,n=other(s.ok);
+  return node+`<div class="split"><div class="br"><i class="line"></i>${b(s.ok)}<i class="line end"></i></div><div class="br"><i class="line"></i>${b(n)}<i class="line"></i><span class="chip ${s.bad}">${s.bad==='pass'?'Go ahead':s.bad==='skip'?'Skip it':s.chip}</span>${s.bad==='warn'?'<i class="line end"></i>':''}</div></div>`;
+}
+const verdictPill=j=>{const f=j&&(['go','think','skip'].includes(j.v));return `<div class="pill ${f?j.v:'off'}">${f?word[j.v]:'Your verdict'}${f&&j.v!=='skip'&&j.cautions.length?`<ul>${j.cautions.map(c=>`<li>${c}</li>`).join('')}</ul>`:''}</div>`};
+// One question at a time: progress, the current question and a way back.
+function focus(it,j,S,end){
+  if(!it)return '<li><div class="pill off">Add something above to start</div></li>';
+  const at=open?S.findIndex(s=>s.k===open):['ask','wait'].includes(j.v)?end:S.length;
+  let b=at===S.length?end:at-1;while(b>=0&&auto(S[b].k))b--;
+  return `<li><div class="prog" role="img" aria-label="${Math.min(at,S.length)} of ${S.length} done">${S.map((_,i)=>`<i class="${i<at?'on':''}"></i>`).join('')}</div></li>`+
+    (at<S.length?`<li class="now" id="now">${full(it,S[at],j)}</li>`:`<li>${verdictPill(j)}</li>`)+
+    (b>=0?`<li class="under"><button class="quiet" id="back" data-open="${S[b].k}">${at===S.length?'Change my last answer':'Back'}</button></li>`:'');
+}
+function chart(it,j){
+  let h=`<li><div class="pill">${it?`${esc(it.name)}, ${usd(it.price)}`:'Add an item above to start'}</div><i class="line ${it?'on':''}"></i></li>`;
+  const end=j?j.st.length-1:-1,S=it?flow(it):steps(document.querySelector('[name=kind]:checked').value);
+  if(!view.whole)return focus(it,j,S,end);
+  for(let i=0;i<S.length;i++){
+    const s=S[i],r=j?.st[i];
+    if(j&&(open?open===s.k:i===end&&(r==='ask'||r==='wait'))){h+=`<li class="now" id="now">${full(it,s,j)}</li>`;continue}
+    if(!r||r==='ask'||r==='wait'){if(['skip','pass'].includes(j?.st[end])&&i>end)break;h+=`<li class="later"><div class="node">${s.q}</div><i class="line"></i></li>`;continue}
+    const t=s.k==='hours'?'Yes':s.k==='fund'?j.left===null?'No limit set':`Yes, ${usd(j.left)} left`:lab(s,ans(it,s,j.waited&&isItem(it)))+(s.k==='worth'&&it.uses>0?`, ${perUse(it)}`:'');
+    h+=`<li class="on">${auto(s.k)?`<div class="node">${s.q}</div>`:`<button class="node" id="o-${s.k}" data-open="${s.k}" title="Change this answer">${s.q}</button>`}<i class="line"></i><div class="join"><b>${t}</b>${r==='warn'?`<span class="chip">${chipOf(s,ans(it,s,j.waited&&isItem(it)))}</span>`:''}</div><i class="line"></i></li>`;
+  }
+  return h+`<li>${verdictPill(j)}</li>`;
+}
+const spent=()=>items.filter(i=>i.done&&i.done!=='skipped');
+const daysSince=ts=>{const d=new Date(ts);return num(today())-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
+const REASON={hard:['Hard day','followed a hard day'],reward:['A reward','were rewards'],bored:['Bored','came from boredom'],none:['None of these','had none of these reasons']};
+// Oldest purchase that is at least a week old and has no answer yet.
+function look(){
+  const due=spent().filter(i=>!i.review&&i.later!==today()&&daysSince(i.at)>=7).sort((a,b)=>a.at-b.at),i=due[0],L=$('look');
+  L.hidden=!i;if(!i){L.innerHTML='';return}
+  L.innerHTML=`<div class="in"><div><h2>Was it worth it?</h2><p>${esc(i.name)}, ${usd(i.price)}, ${T[ty(i)].did} ${daysSince(i.at)} days ago${due.length>1?`. ${due.length-1} more after this`:''}</p></div><div class="row"><button id="l-yes" data-look="yes" data-id="${esc(i.id)}">Worth it</button><button id="l-no" data-look="no" data-id="${esc(i.id)}">Not worth it</button><button class="quiet" id="l-later" data-look="later" data-id="${esc(i.id)}">Ask tomorrow</button></div></div>`;
+}
+function reasons(){
+  const all=spent().filter(i=>ty(i)!=='ride'),k=all.filter(i=>REASON[i.feel]),miss=all.length-k.length;
+  const note=miss?`<p>${miss} purchase${miss>1?'s have':' has'} no reason recorded, so ${miss>1?"they aren't":"it isn't"} counted.</p>`:'';
+  if(k.length<3){$('why').innerHTML=`<p>Your pattern appears after 3 items or takeout orders with a reason. You have ${k.length} so far.</p>${note}`;return}
+  const g=Object.keys(REASON).map(f=>{const a=k.filter(i=>i.feel===f),v=a.filter(i=>i.review);return {f,n:a.length,sum:a.reduce((t,i)=>t+i.price,0),v:v.length,y:v.filter(i=>i.review==='yes').length}}).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+  const tie=g[1]&&g[1].n===g[0].n,top=g[0];
+  $('why').innerHTML=`<p class="fact">${tie?'No single reason stands out yet.':`${top.n} of ${k.length} purchases ${REASON[top.f][1]}.`}</p>`+g.map(x=>`<div class="bar"><div><b>${REASON[x.f][0]}</b><span>${x.n} bought, ${usd(x.sum)}${x.v?`, ${x.y} of ${x.v} worth it`:''}</span></div><i class="${!tie&&x===top?'top':''}" style="width:${x.n/k.length*100}%"></i></div>`).join('')+`<p>Counts items and takeout. Rides don't ask for a reason.</p>${note}`;
+}
+function draw(){
+  const keep=document.activeElement?.id,it=items.find(i=>i.id===sel&&!i.done),V=$('verdict'),j=it&&judge(it);
+  document.querySelectorAll('[data-fund]').forEach(e=>{if(e!==document.activeElement)e.value=funds[e.dataset.fund]??''});
+  if(open&&!(j&&flow(it).findIndex(s=>s.k===open)<j.st.length))open=null;
+  for(const k of['quick','whole'])$('t-'+k).setAttribute('aria-pressed',view[k]);
+  $('flow').innerHTML=chart(it,j);
+  if(j?.v==='wait'&&j.left===null&&isItem(it))$('budgets').open=true;
+  if(!it){
+    V.className='';V.innerHTML='<p>Tempted by something?</p><strong>Check it first</strong><p>Add the item above, then answer one question at a time.</p>';$('tools').innerHTML='';
+  }else{
+    const ok=j.v==='go'||j.v==='think';
+    V.className=j.v;
+    V.innerHTML=`<p>${esc(it.name)}, ${usd(it.price)}</p><strong>${word[j.v]}</strong><p>${esc(j.why)}</p><div class="row">${ok?'<button id="buy">'+T[ty(it)].btn+'</button><button class="quiet" id="skip">Skip it after all</button>':'<button id="skip">I\'m skipping it</button><button class="quiet" id="buy">'+T[ty(it)].btn+' anyway</button>'}</div>`;
+    $('tools').innerHTML=`${remind(it,j)}${pause(it)}${view.whole?'<p style="margin-top:20px;color:var(--soft)">Select any answered question to change it.</p>':''}<details><summary>Edit or delete this item</summary><form class="edit" id="edit"><label>Item<input id="e-name" maxlength="80" required value="${esc(it.name)}"></label><label>Total price ($)<input id="e-price" type="number" min="0.01" step="0.01" required value="${esc(it.price)}"></label>${isItem(it)?`<label>First wanted it<input id="e-date" type="date" required max="${today()}" value="${esc(it.first)}"></label>`:''}<div class="row"><button>Save changes</button><button type="button" class="quiet" id="del">Delete</button></div></form></details>`;
+  }
+  const o=items.filter(i=>!i.done).sort((a,b)=>num(a.first)-num(b.first));
+  $('open').innerHTML=o.length?'<ul>'+o.map(i=>{const j=judge(i);return `<li><button class="pick" id="p-${esc(i.id)}" data-pick="${esc(i.id)}" aria-current="${i.id===sel}">${esc(i.name)}<small>${usd(i.price)}${ty(i)==='food'?', takeout':ty(i)==='ride'?', ride':j.waited?', week is up':', ready '+nice(j.ready)}</small></button><b>${word[j.v]}</b></li>`}).join('')+'</ul>':'<p>Nothing waiting. Items you check stay here until you buy or skip them.</p>';
+  const d=items.filter(i=>i.done).sort((a,b)=>b.at-a.at),s=d.filter(i=>i.done==='skipped');
+  $('done').innerHTML=`<p class="big">${usd(s.reduce((t,i)=>t+i.price,0))}</p><p>${s.length?`From ${s.length} item${s.length>1?'s':''} you skipped.`:'This grows each time you skip something.'}</p>`+(d.length?'<ul>'+d.map(i=>`<li><span>${esc(i.name)}<small>${usd(i.price)}, ${i.done==='skipped'?'skipped':T[ty(i)].did+(i.done==='anyway'?' anyway':'')+(i.review==='yes'?', worth it':i.review==='no'?', not worth it':'')}</small></span><button class="quiet" id="r-${esc(i.id)}" data-back="${esc(i.id)}">Put back</button></li>`).join('')+'</ul>':'');
+  look();reasons();
+  if(keep&&document.activeElement===document.body)$(keep)?.focus({preventScroll:true});
+}
+// After an answer, bring the next question into view and move keyboard focus to it.
+function next(){
+  const n=$('now')||$('flow').lastElementChild,b=n.querySelector('input,.br button,.multi button');
+  b?.focus({preventScroll:true});
+  const y=n.getBoundingClientRect(),top=innerWidth<=860?$('verdict').offsetHeight+12:16;
+  if(y.top<top||y.bottom>innerHeight-16)scrollBy({top:y.top-Math.max(top,(innerHeight-y.height)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
+
+const say=t=>$('status').textContent=t;
+function write(id,data){
+  const s=store,c=data&&JSON.parse(JSON.stringify(data));busy++;
+  chain=chain.then(()=>s.put(id,c)).then(()=>say(s.note),()=>say("That change didn't save. Check your connection, then make it again.")).finally(()=>busy--);
+}
+const save=it=>write(it.id,it),saveFund=t=>t==='item'?write('fund',{kind:'fund',amount:funds.item}):write('fund-'+t,{kind:'budget',type:t,amount:funds[t]});
+const move=(it,n)=>{const t=ty(it);if(funds[t]===null)return;funds[t]=cents(funds[t]+n);saveFund(t)};
+function offer(text,fn){undo=fn;$('undo-text').textContent=text;$('undo').hidden=!text}
+function finish(it,how){
+  delete it.pause;it.done=how;it.at=Date.now();
+  if(how!=='skipped')move(it,-it.price)
+  save(it);sel=null;offer(how==='skipped'?`Skipped. You kept ${usd(it.price)}.`:`Logged. ${usd(it.price)} ${funds[ty(it)]===null?'spent':'came out of '+T[ty(it)].pot}.`,()=>back(it.id));draw();
+}
+function back(id){
+  const it=items.find(i=>i.id===id);if(!it||!it.done)return;
+  if(it.done!=='skipped')move(it,it.price)
+  delete it.done;delete it.at;delete it.review;delete it.later;sel=id;save(it);offer('');draw();
+}
+$('add').onsubmit=e=>{
+  e.preventDefault();if(!store)return;
+  const name=$('item-name').value.trim(),price=cents(+$('item-price').value);if(!name||!(price>0))return;
+  const type=document.querySelector('[name=kind]:checked').value,t=today(),d=type==='item'?$('item-date').value:'',it={kind:'item',type,id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,price,first:d&&d<t?d:t};
+  items.push(it);sel=it.id;save(it);open=null;offer('');['item-name','item-price','item-date'].forEach(i=>$(i).value='');draw();$('verdict').parentElement.scrollIntoView({block:'start'});
+};
+document.querySelectorAll('[data-fund]').forEach(f=>f.onchange=()=>{if(!store)return;const v=f.value,t=f.dataset.fund;funds[t]=v===''||!isFinite(v)?null:cents(+v);saveFund(t);draw()});
+function kind(){
+  const k=document.querySelector('[name=kind]:checked').value;
+  $('name-label').textContent=T[k].name;$('item-price').placeholder=T[k].tip;$('date-label').hidden=k!=='item';
+  if(!items.some(i=>i.id===sel&&!i.done))draw();
+}
+document.querySelectorAll('[name=kind]').forEach(e=>e.onchange=kind);
+$('undo-btn').onclick=()=>{const f=undo;offer('');f?.()};
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='edit')return;e.preventDefault();const it=items.find(i=>i.id===sel);
+  const n=$('e-name').value.trim(),p=cents(+$('e-price').value),d=$('e-date')?$('e-date').value:it?.first;if(!it||!n||!(p>0)||!d)return;
+  it.name=n;it.price=p;it.first=d>today()?today():d;save(it);draw();
+});
+document.addEventListener('input',e=>{
+  if(e.target.id!=='uses')return;const it=items.find(i=>i.id===sel),n=Math.floor(+e.target.value);if(!it)return;
+  if(n>0)it.uses=n;else delete it.uses;$('per').textContent=perUse(it);
+  document.querySelectorAll('[data-k=worth]').forEach(b=>b.disabled=!(n>0));
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='t-quick'||b.id==='t-whole'){const k=b.id.slice(2);view[k]=!view[k];open=null;try{localStorage.setItem(VK,JSON.stringify(view))}catch{}draw();return}
+  if(!store)return;const it=items.find(i=>i.id===sel);
+  if(b.dataset.pick){sel=b.dataset.pick;open=null;draw();$('verdict').parentElement.scrollIntoView({block:'start'})}
+  else if(b.dataset.back)back(b.dataset.back);
+  else if(b.dataset.look){
+    const i=items.find(x=>x.id===b.dataset.id),a=b.dataset.look;if(!i)return;
+    if(a==='later')i.later=today();else i.review=a;save(i);
+    offer(a==='later'?'This will come back tomorrow.':`Saved: ${i.name} was ${a==='yes'?'':'not '}worth it.`,()=>{delete i.review;delete i.later;save(i);draw()});draw();
+  }
+  else if(!it)return;
+  else if(b.dataset.k){const k=b.dataset.k;it[k==='week'?'still':k]=b.dataset.a;if(k==='feel')it.feelOn=today();open=null;save(it);draw();next()}
+  else if(b.dataset.open){open=b.dataset.open;draw();next()}
+  else if(b.id==='p-start'){it.pause=Date.now()+6e5;save(it);draw();$('pause').scrollIntoView({block:'center'})}
+  else if(b.id==='p-idea'){idea++;draw()}
+  else if(b.id==='p-end'){delete it.pause;save(it);draw();next()}
+  else if(b.id==='skip'||b.id==='p-skip')finish(it,'skipped');
+  else if(b.id==='buy')finish(it,['go','think'].includes(judge(it).v)?'bought':'anyway');
+  else if(b.id==='del'){items=items.filter(i=>i!==it);write(it.id,null);sel=null;offer('Deleted.',()=>{items.push(it);sel=it.id;save(it);draw()});draw()}
+});
+
+function local(){
+  const K='should-i-buy-it';let m={};try{m=JSON.parse(localStorage.getItem(K))||{}}catch{}
+  const s={note:'Saved on this device.',all:async()=>Object.values(m),put:async(k,v)=>{if(v)m[k]=v;else delete m[k];localStorage.setItem(K,JSON.stringify(m))}};
+  return [s,Object.values(m)];
+}
+function load(rows){
+  items=rows.filter(r=>r.kind==='item');funds.item=rows.find(r=>r.kind==='fund')?.amount??null;for(const t of['food','ride'])funds[t]=rows.find(r=>r.kind==='budget'&&r.type===t)?.amount??null;
+  if(!items.some(i=>i.id===sel&&!i.done))sel=null;
+}
+async function start(){
+  const r=local();say(r[1].length?'Your saved list is loaded.':'Leave the date blank if you first wanted the item today.');navigator.storage?.persist?.().catch(()=>{});
+  store=r[0];load(r[1]);
+  sel=items.filter(i=>!i.done).sort((a,b)=>num(a.first)-num(b.first))[0]?.id??null;
+  document.querySelectorAll('[data-fund]').forEach(e=>e.disabled=false);$('go').disabled=false;$('item-date').max=today();$('budgets').open=funds.item===null;draw();
+}
+let dark=night();
+setInterval(()=>{if(night()===dark||document.querySelector('#tools details[open]')||document.activeElement?.id==='uses')return;dark=night();draw()},15000);
+document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden||!store||busy||document.querySelector('#tools details[open]')||['fund','fund-food','fund-ride','uses'].includes(document.activeElement?.id))return;
+  try{const rows=await store.all();if(!busy&&rows.length)load(rows)}catch{}
+  $('item-date').max=today();draw();
+});
+$('b-save').onclick=async()=>{
+  const rows=await store.all(),f=new File([JSON.stringify({app:'should-i-buy-it',rows})],`should-i-buy-it-${today()}.json`,{type:'application/json'});
+  try{
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)}
+    $('b-note').textContent='Backup created. Keep the file somewhere safe.';
+  }catch(e){if(e.name!=='AbortError')$('b-note').textContent="The backup didn't save. Please try again."}
+};
+$('b-pick').onclick=()=>$('b-file').click();
+$('b-file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;let rows;
+  try{rows=JSON.parse(await f.text());rows=rows.app==='should-i-buy-it'&&rows.rows.filter(x=>x.kind==='fund'||x.kind==='budget'&&['food','ride'].includes(x.type)||x.kind==='item'&&typeof x.id==='string'&&typeof x.name==='string'&&x.price>0&&/^\d{4}-\d\d-\d\d$/.test(x.first))}catch{}
+  if(!rows||!rows.length){$('b-note').textContent="That file isn't a backup from this app.";return}
+  const old=await store.all();
+  if(old.length&&!confirm('Replace everything saved on this device with this backup?'))return;
+  const key=x=>x.kind==='fund'?'fund':x.kind==='budget'?'fund-'+x.type:x.id;
+  for(const x of old)write(key(x),null);for(const x of rows)write(key(x),x);
+  await chain;sel=null;open=null;load(rows);draw();$('b-note').textContent='Backup restored.';
+};
+kind();draw();start();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+
+</body></html>
